@@ -99,12 +99,35 @@ class MakeSheetModelCommand extends Command
 
     protected function generateGoogleScript()
     {
-        return '
-        function onEdit(e){
-            if (SpreadsheetApp.getActiveSheet().getSheetId() == '.$this->sheetId.') {
-                    UrlFetchApp.fetch("YOUR_WEBSITE'.$this->forgetUri.'");
-                }
-            }
-        ';
+        return <<<SCRIPT
+function onEdit(e) {
+    var sheet = e && e.range ? e.range.getSheet() : SpreadsheetApp.getActiveSheet();
+
+    if (sheet.getSheetId() !== {$this->sheetId}) {
+        return;
+    }
+
+    UrlFetchApp.fetch('YOUR_WEBSITE{$this->forgetUri}', {
+        method: 'get',
+        muteHttpExceptions: true,
+    });
+}
+
+function createOnEditTrigger() {
+    var spreadsheet = SpreadsheetApp.getActive();
+    var triggers = ScriptApp.getProjectTriggers();
+
+    for (var i = 0; i < triggers.length; i++) {
+        if (triggers[i].getHandlerFunction() === 'onEdit') {
+            return;
+        }
+    }
+
+    ScriptApp.newTrigger('onEdit')
+        .forSpreadsheet(spreadsheet)
+        .onEdit()
+        .create();
+}
+SCRIPT;
     }
 }

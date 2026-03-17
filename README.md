@@ -53,23 +53,75 @@ php artisan make:sheet-model
 
 ---
 
-**Step 5 - And you will receive the template of a macro that you can attach to your sheet that will tell your site that the sheet has changed so a new cache has to be built.**
+**Step 5 - And you will receive a complete Google Apps Script snippet that you can copy and paste into the script editor for your spreadsheet.**
 
 <img width="972" alt="Screen Shot 2020-03-03 at 3 20 58 PM" src="https://user-images.githubusercontent.com/1053395/75820796-a256d800-5d62-11ea-8cff-2b5c0d42efb3.png">
 
 ---
 
-You can use something like this to enable the macro generated on your sheet as an [installable trigger](https://developers.google.com/apps-script/guides/triggers/installable):
+### Google Apps Script setup
 
-```javascript
-function createSpreadsheetOpenTrigger() {
-  var ss = SpreadsheetApp.getActive();
-  ScriptApp.newTrigger('onEdit')
-      .forSpreadsheet(ss)
-      .onEdit()
-      .create();
-}
-```
+The generated script includes two functions:
+
+- `onEdit(e)`: invalidates the cached sqlite copy when the target sheet is edited.
+- `createOnEditTrigger()`: creates the installable trigger the first time you set things up.
+
+#### 1. Open the Apps Script editor
+
+In Google Sheets:
+
+- Open the spreadsheet you used to generate the model.
+- Go to **Extensions** → **Apps Script**.
+- Delete any placeholder code in `Code.gs`.
+
+#### 2. Paste the generated script
+
+Run `php artisan make:sheet-model` and copy the generated script output exactly as shown in your terminal.
+
+Before saving, replace:
+
+- `YOUR_WEBSITE`
+
+with the base URL of your Laravel application, for example:
+
+- `https://example.com`
+- `http://localhost:8000`
+
+The generated script already includes the correct cache invalidation route for the model you just created.
+
+#### 3. Save the script project
+
+- Click **Save project**.
+- Give the Apps Script project a name such as `Eloquent Sheets Cache Invalidation`.
+
+#### 4. Create the installable trigger
+
+From the Apps Script editor:
+
+- Select the `createOnEditTrigger` function in the function dropdown.
+- Click **Run**.
+- Authorize the script when Google prompts you.
+
+This creates an installable `onEdit` trigger for the spreadsheet.
+
+#### 5. Confirm it is attached to the correct spreadsheet
+
+The generated `onEdit(e)` handler only calls your Laravel route when the edited sheet matches the `sheetId` configured in your generated model.
+
+This matters when your spreadsheet contains multiple sheets:
+
+- edits on the target sheet will invalidate the cache;
+- edits on other sheets in the same spreadsheet will be ignored.
+
+That means you can safely attach the trigger at the spreadsheet level even when the spreadsheet has multiple tabs.
+
+#### 6. Test the integration
+
+- Edit a cell on the target sheet.
+- Make a request in your Laravel app that reads from the sheet-backed model.
+- Confirm the cache is rebuilt.
+
+If you need to debug the script, open **Executions** in the Apps Script editor and inspect the request made to your Laravel application.
 
 ### The Resulting Model Class
 
